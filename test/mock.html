@@ -31,9 +31,18 @@ window.fetch = function (url, options) {
 
 };
 
+var selfDrinks = new URLSearchParams(location.search).get("self_drinks");
+
 if (preset) {
 
     saved.gensi_complete = "1";
+
+}
+
+// Stands in for the Survey Flow field; try ?self_drinks=0 and ?self_drinks=3.
+if (selfDrinks !== null) {
+
+    saved.self_drinks = selfDrinks;
 
 }
 

@@ -24,6 +24,16 @@ if (errors.length) {
 }
 
 var css = "var GENSI_CSS = " + JSON.stringify(source("styles.css")) + ";";
+var gates = core.gateFields(config);
+var piped = {};
+
+gates.forEach(function (name) {
+
+    piped[name] = "${e://Field/" + name + "}";
+
+});
+
+var pipedSource = "var GENSI_PIPED = " + JSON.stringify(piped) + ";";
 
 var bundle = [
 
@@ -32,6 +42,7 @@ var bundle = [
     "",
     source("config.js"),
     css,
+    pipedSource,
     source("core.js"),
     source("ui.js"),
     source("qualtrics.js"),
@@ -54,6 +65,6 @@ fs.mkdirSync(dist, {
 
 fs.writeFileSync(path.join(dist, "gensi-qualtrics.js"), bundle);
 fs.writeFileSync(path.join(dist, "embedded-data-fields.txt"), fields.join("\n") + "\n");
-fs.writeFileSync(path.join(dist, "GENSI_Anonymous.qsf"), JSON.stringify(buildQsf(bundle, fields)));
+fs.writeFileSync(path.join(dist, "GENSI_Anonymous.qsf"), JSON.stringify(buildQsf(bundle, fields, gates)));
 
 console.log("Built dist/: " + fields.length + " embedded data fields, " + bundle.length + " bytes of JavaScript");

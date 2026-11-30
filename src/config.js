@@ -1,4 +1,41 @@
 // Edit this file for each study, then run: node tools/build.js
+
+// Shared 30-day frequency scale; "Multiple times a day" is only on the communication items.
+function frequencyOptions(includeMultipleDaily) {
+
+    var labels = [
+
+        "Not in the past 30 days",
+        "Less than once a week",
+        "Once a week",
+        "Twice a week",
+        "3 times a week",
+        "4 times a week",
+        "5 times a week",
+        "6 times a week",
+        "Daily"
+
+    ];
+
+    if (includeMultipleDaily) {
+
+        labels.push("Multiple times a day");
+
+    }
+
+    return labels.map(function (label, value) {
+
+        return {
+
+            value: value,
+            label: label
+
+        };
+
+    });
+
+}
+
 var GENSI_CONFIG = {
 
     minPeers: 5,
@@ -14,11 +51,18 @@ var GENSI_CONFIG = {
 
     text: {
 
-        namesTitle: "Your closest friends",
-        namesPrompt: "Please list up to {max} of your closest friends. Use a first name or a nickname, one person per box.",
-        namesPrivacy: "These names stay in your browser so you can recognize each person. They are never saved or sent to the researchers, who only see Peer 1, Peer 2, and so on.",
+        namesTitle: "People you spend time with",
+        namesPrompt: "Below, please list {min}-{max} people who you spend time with socially and consider friends (e.g., someone you would go with to a party and not just see at a party), including other Fairfield students and non-Fairfield friends or peers. Use a first name or a nickname, one person per box.",
+        namesNotes: [
+
+            "You will be asked some specific questions about these people on the next pages",
+            "You can name up to 10 individuals, but you don't have to use all 10 spaces",
+            "Identifying people at Fairfield who you spend time with socially enables us to understand more about social connections - this is critical to the success of the study"
+
+        ],
+        namesPrivacy: "This information is not stored as data; it will just be used in the next several questions.",
         namePlaceholder: "First name",
-        peerLabel: "Friend {n}",
+        peerLabel: "Person {n}",
 
         duplicateHint: "Same name as another box",
         duplicateMessage: "You entered \"{name}\" more than once. Are these different people?",
@@ -36,6 +80,10 @@ var GENSI_CONFIG = {
         incompleteContinue: "Continue anyway",
         incompleteEdit: "Go back",
 
+        dragHint: "Drag each name into a box, or tap a name and then a box.",
+        numberHint: "Enter a whole number from {min} to {max}",
+        waitLabel: "{next} ({seconds})",
+
         ok: "OK",
         back: "Back",
         next: "Next",
@@ -45,20 +93,148 @@ var GENSI_CONFIG = {
 
     },
 
-    // Placeholder questions: replace with your study's measures. Ids become column names.
+    // Ids become column names. forPeers asks only about peers an earlier answer qualifies;
+    // showIf hides a whole question unless an outside Embedded Data field is above a number.
     questions: [
 
         {
 
-            id: "closeness",
+            id: "relationship",
             type: "dragBoxes",
-            prompt: "How close do you feel to each person? Drag each name into a box, or tap a name and then a box.",
+            prompt: "Which category best describes your relationship with each person?",
             options: [
 
                 {
 
                     value: 1,
-                    label: "Not close"
+                    label: "Other Fairfield student"
+
+                },
+
+                {
+
+                    value: 2,
+                    label: "Non-Fairfield peer (e.g. friend, significant other)"
+
+                },
+
+                {
+
+                    value: 3,
+                    label: "Sibling"
+
+                },
+
+                {
+
+                    value: 4,
+                    label: "Other"
+
+                }
+
+            ]
+
+        },
+
+        {
+
+            id: "relationship_other",
+            type: "text",
+            prompt: "Who is this person to you?",
+            forPeers: {
+
+                question: "relationship",
+                values: [4]
+
+            }
+
+        },
+
+        {
+
+            id: "relationship_type",
+            type: "dragBoxes",
+            prompt: "Which category best describes your relationship with each person?",
+            options: [
+
+                {
+
+                    value: 1,
+                    label: "Friend"
+
+                },
+
+                {
+
+                    value: 2,
+                    label: "Roommate"
+
+                },
+
+                {
+
+                    value: 3,
+                    label: "Romantic partner"
+
+                },
+
+                {
+
+                    value: 4,
+                    label: "Sexual partner"
+
+                },
+
+                {
+
+                    value: 5,
+                    label: "Teammate on sports team"
+
+                },
+
+                {
+
+                    value: 6,
+                    label: "Both members of same student activity/club"
+
+                },
+
+                {
+
+                    value: 7,
+                    label: "Someone I take a class with"
+
+                },
+
+                {
+
+                    value: 8,
+                    label: "Co-worker"
+
+                }
+
+            ]
+
+        },
+
+        {
+
+            id: "closeness",
+            type: "dragBoxes",
+            prompt: "How close do you feel to each person?",
+            options: [
+
+                {
+
+                    value: 0,
+                    label: "Not at all close"
+
+                },
+
+                {
+
+                    value: 1,
+                    label: "Not very close"
 
                 },
 
@@ -96,36 +272,51 @@ var GENSI_CONFIG = {
 
         {
 
-            id: "contact",
-            type: "choice",
-            prompt: "How often do you talk with {name}?",
+            id: "knows",
+            type: "ties",
+            prompt: "Who among these people knows {name}? Select everyone that applies."
+
+        },
+
+        {
+
+            id: "comm_mode",
+            type: "checkboxes",
+            prompt: "In the past 30 days, how have you communicated with {name}? Select all that apply.",
             options: [
 
                 {
 
                     value: 1,
-                    label: "Less than monthly"
+                    label: "In-person"
 
                 },
 
                 {
 
                     value: 2,
-                    label: "Monthly"
+                    label: "Text message"
 
                 },
 
                 {
 
                     value: 3,
-                    label: "Weekly"
+                    label: "Social media"
 
                 },
 
                 {
 
                     value: 4,
-                    label: "Daily"
+                    label: "Phone call"
+
+                },
+
+                {
+
+                    value: 5,
+                    label: "Video call"
 
                 }
 
@@ -135,17 +326,288 @@ var GENSI_CONFIG = {
 
         {
 
-            id: "same_school",
-            type: "clickSelect",
-            prompt: "Select everyone who attends your university."
+            id: "freq_inperson",
+            type: "choice",
+            prompt: "In the past 30 days, how often have you communicated with {name} in-person?",
+            forPeers: {
+
+                question: "comm_mode",
+                values: [1]
+
+            },
+            options: frequencyOptions(true)
 
         },
 
         {
 
-            id: "knows",
-            type: "ties",
-            prompt: "Who among these people knows {name}? Select everyone who does."
+            id: "freq_digital",
+            type: "choice",
+            prompt: "In the past 30 days, how often have you communicated with {name} digitally (i.e., text message, social media, phone call, video call)?",
+            forPeers: {
+
+                question: "comm_mode",
+                values: [2, 3, 4, 5]
+
+            },
+            options: frequencyOptions(true)
+
+        },
+
+        {
+
+            id: "age",
+            type: "number",
+            prompt: "How old is each person?",
+            min: 1,
+            max: 120
+
+        },
+
+        {
+
+            id: "gender",
+            type: "dragBoxes",
+            prompt: "What is the gender of each person?",
+            options: [
+
+                {
+
+                    value: 1,
+                    label: "Male (cis- or trans)"
+
+                },
+
+                {
+
+                    value: 2,
+                    label: "Female (cis- or trans)"
+
+                },
+
+                {
+
+                    value: 3,
+                    label: "Genderqueer / Gender non-conforming / Non-binary"
+
+                },
+
+                {
+
+                    value: 4,
+                    label: "I don’t know"
+
+                }
+
+            ]
+
+        },
+
+        {
+
+            id: "alcohol_intro",
+            type: "info",
+            prompt: "The following questions ask you to estimate the alcohol use behavior of the people with whom you said you socialize. Please keep in mind:",
+            bullets: [
+
+                "We ask these questions because we are interested in how behaviors are related in social networks.",
+                "Your identity and the identities of the people you describe will remain anonymous.",
+                "We are not interested in the behaviors of any one individual.",
+                "In other words, your individual impressions of other people will not be analyzed.",
+                "We hope this and the many privacy and confidentiality protections we have in place make you feel comfortable to answer these questions honestly."
+
+            ],
+            minSeconds: 10
+
+        },
+
+        {
+
+            id: "drink_freq",
+            type: "dragBoxes",
+            prompt: "In the past 30 days, how frequently do you think each person has drunk alcohol on one occasion?",
+            options: frequencyOptions(false)
+
+        },
+
+        {
+
+            id: "binge_freq",
+            type: "dragBoxes",
+            prompt: "In the past 30 days, how frequently do you think each person had five or more drinks on one occasion?",
+            options: frequencyOptions(false)
+
+        },
+
+        {
+
+            id: "drink_confidence",
+            type: "dragBoxes",
+            prompt: "How confident are you of your estimate of each person’s drinking?",
+            options: [
+
+                {
+
+                    value: 0,
+                    label: "Not at all confident"
+
+                },
+
+                {
+
+                    value: 1,
+                    label: "Not very confident"
+
+                },
+
+                {
+
+                    value: 2,
+                    label: "Somewhat confident"
+
+                },
+
+                {
+
+                    value: 3,
+                    label: "Confident"
+
+                },
+
+                {
+
+                    value: 4,
+                    label: "Very confident"
+
+                },
+
+                {
+
+                    value: 5,
+                    label: "Extremely confident"
+
+                }
+
+            ]
+
+        },
+
+        {
+
+            id: "around_drinking",
+            type: "dragBoxes",
+            prompt: "In the past 30 days, how often were you around each person when they were drinking (whether or not you were drinking)?",
+            options: frequencyOptions(false)
+
+        },
+
+        {
+
+            id: "drink_with",
+            type: "dragBoxes",
+            prompt: "In the past 30 days, how often did you drink with each person (while both of you were drinking)?",
+            // self_drinks is set in Survey Flow from the participant's own drinking item.
+            showIf: {
+
+                field: "self_drinks",
+                above: 0
+
+            },
+            options: frequencyOptions(false)
+
+        },
+
+        {
+
+            id: "social_connected",
+            type: "clickSelect",
+            prompt: "Select everyone that you are connected with on social media."
+
+        },
+
+        {
+
+            id: "platforms",
+            type: "checkboxes",
+            prompt: "What social media platforms are you connected with {name} on? Select all that apply.",
+            forPeers: {
+
+                question: "social_connected"
+
+            },
+            options: [
+
+                {
+
+                    value: 1,
+                    label: "Facebook"
+
+                },
+
+                {
+
+                    value: 2,
+                    label: "Instagram"
+
+                },
+
+                {
+
+                    value: 3,
+                    label: "Snapchat"
+
+                },
+
+                {
+
+                    value: 4,
+                    label: "TikTok"
+
+                },
+
+                {
+
+                    value: 5,
+                    label: "Twitter/X"
+
+                },
+
+                {
+
+                    value: 6,
+                    label: "Other",
+                    textEntry: true
+
+                }
+
+            ]
+
+        },
+
+        {
+
+            id: "post_videos",
+            type: "dragBoxes",
+            prompt: "In the past 30 days, how often did each person post videos where they were using alcohol on social media?",
+            options: frequencyOptions(false)
+
+        },
+
+        {
+
+            id: "post_photos",
+            type: "dragBoxes",
+            prompt: "In the past 30 days, how often did each person post photos where they were using alcohol on social media?",
+            options: frequencyOptions(false)
+
+        },
+
+        {
+
+            id: "post_comments",
+            type: "dragBoxes",
+            prompt: "In the past 30 days, how often did each person post comments where they were talking about using alcohol on social media?",
+            options: frequencyOptions(false)
 
         }
 

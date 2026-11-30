@@ -46,15 +46,45 @@ function stateWithPeers() {
 
             },
 
-            contact: {
+            comm_mode: {
 
+                0: {
+
+                    selected: [2],
+                    text: ""
+
+                },
+
+                3: {
+
+                    selected: [1, 3],
+                    text: ""
+
+                }
+
+            },
+
+            freq_inperson: {
+
+                0: 6,
                 3: 4
 
             },
 
-            same_school: {
+            social_connected: {
 
                 0: true
+
+            },
+
+            platforms: {
+
+                0: {
+
+                    selected: [2, 6],
+                    text: "Discord "
+
+                }
 
             },
 
@@ -136,9 +166,9 @@ test("peers are renumbered without gaps and blank rows do not shift answers", fu
     assert.strictEqual(record.peer1_closeness, "5");
     assert.strictEqual(record.peer2_closeness, "2");
     assert.strictEqual(record.peer3_closeness, "");
-    assert.strictEqual(record.peer2_contact, "4");
-    assert.strictEqual(record.peer1_same_school, "1");
-    assert.strictEqual(record.peer2_same_school, "0");
+    assert.strictEqual(record.peer2_freq_inperson, "4");
+    assert.strictEqual(record.peer1_social_connected, "1");
+    assert.strictEqual(record.peer2_social_connected, "0");
     assert.strictEqual(record.knows_1_3, "1");
     assert.strictEqual(record.knows_1_2, "0");
     assert.strictEqual(record.same_name_pairs, "2-3");
@@ -151,9 +181,135 @@ test("unused peers are blank and every declared field is written", function () {
 
     assert.deepStrictEqual(Object.keys(record).sort(), core.fieldNames(config).slice().sort());
     assert.strictEqual(record.peer4_closeness, "");
-    assert.strictEqual(record.peer4_same_school, "");
+    assert.strictEqual(record.peer4_social_connected, "");
     assert.strictEqual(record.knows_3_4, "");
     assert.strictEqual(record.gensi_complete, "1");
+
+});
+
+test("follow-up questions are blank for peers the earlier answer did not qualify", function () {
+
+    var record = core.buildRecord(config, stateWithPeers());
+
+    // Peer 1 only texted, so the stale in-person answer must not be written.
+    assert.strictEqual(record.peer1_freq_inperson, "");
+    assert.strictEqual(record.peer1_comm_mode_1, "0");
+    assert.strictEqual(record.peer1_comm_mode_2, "1");
+    assert.strictEqual(record.peer2_comm_mode_3, "1");
+    assert.strictEqual(record.peer3_comm_mode_1, "0");
+    assert.strictEqual(record.peer1_platforms_2, "1");
+    assert.strictEqual(record.peer1_platforms_6, "1");
+    assert.strictEqual(record.peer1_platforms_6_text, "Discord");
+    assert.strictEqual(record.peer2_platforms_2, "");
+    assert.strictEqual(record.peer2_relationship_other, "");
+
+});
+
+test("showIf hides a question unless the outside field is above the cutoff", function () {
+
+    var state = stateWithPeers();
+
+    state.answers.drink_with = {
+
+        0: 3
+
+    };
+
+    assert.strictEqual(core.buildRecord(config, state).peer1_drink_with, "");
+
+    state.external = {
+
+        self_drinks: "0"
+
+    };
+
+    assert.strictEqual(core.buildRecord(config, state).peer1_drink_with, "");
+
+    state.external = {
+
+        self_drinks: "4"
+
+    };
+
+    assert.strictEqual(core.buildRecord(config, state).peer1_drink_with, "3");
+    assert.deepStrictEqual(core.gateFields(config), ["self_drinks"]);
+
+});
+
+test("info pages store nothing", function () {
+
+    assert.ok(!core.fieldNames(config).some(function (name) {
+
+        return name.indexOf("alcohol_intro") !== -1;
+
+    }));
+
+});
+
+test("validateConfig rejects follow-ups that point forward or lack values", function () {
+
+    var errors = core.validateConfig({
+
+        minPeers: 1,
+        maxPeers: 3,
+        questions: [
+
+            {
+
+                id: "early",
+                type: "text",
+                forPeers: {
+
+                    question: "later",
+                    values: [1]
+
+                }
+
+            },
+
+            {
+
+                id: "later",
+                type: "choice",
+                options: [{
+
+                    value: 1,
+                    label: "A"
+
+                }]
+
+            },
+
+            {
+
+                id: "missing_values",
+                type: "text",
+                forPeers: {
+
+                    question: "later"
+
+                }
+
+            },
+
+            {
+
+                id: "gated",
+                type: "text",
+                showIf: {
+
+                    field: "bad field",
+                    above: 0
+
+                }
+
+            }
+
+        ]
+
+    });
+
+    assert.strictEqual(errors.length, 3);
 
 });
 
@@ -217,6 +373,21 @@ test("qsf ids match the formats Qualtrics validates on import", function () {
         assert.strictEqual(element.SurveyID, entry.SurveyID);
 
     });
+
+});
+
+test("qsf declares gate fields unprefixed so a link can set them", function () {
+
+    var qsf = buildQsf("", ["__js_peer_count"], ["self_drinks"]);
+    var flow = qsf.SurveyElements[1].Payload.Flow;
+    var declared = flow[0].EmbeddedData.map(function (field) {
+
+        return field.Field;
+
+    });
+
+    assert.deepStrictEqual(declared, ["__js_peer_count", "self_drinks"]);
+    assert.strictEqual(flow[1].ID, "BL_gensiNetwork001");
 
 });
 

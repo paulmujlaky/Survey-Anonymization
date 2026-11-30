@@ -6,8 +6,20 @@ var STORAGE_KINDS = {
 
     dragBoxes: "perPeer",
     choice: "perPeer",
+    text: "perPeer",
+    number: "perPeer",
+    checkboxes: "perPeerMulti",
     clickSelect: "perPeerBinary",
-    ties: "pairwise"
+    ties: "pairwise",
+    info: "none"
+
+};
+
+var NEEDS_OPTIONS = {
+
+    dragBoxes: true,
+    choice: true,
+    checkboxes: true
 
 };
 
@@ -82,6 +94,127 @@ function forEachPair(count, callback) {
 
 }
 
+function findQuestion(config, id) {
+
+    return config.questions.filter(function (question) {
+
+        return question.id === id;
+
+    })[0];
+
+}
+
+function optionField(question, option) {
+
+    return question.id + "_" + option.value;
+
+}
+
+function optionTextField(question, option) {
+
+    return question.id + "_" + option.value + "_text";
+
+}
+
+// Outside fields, set in Survey Flow, that decide whether a whole question is shown.
+function gateFields(config) {
+
+    var names = [];
+
+    config.questions.forEach(function (question) {
+
+        if (question.showIf && names.indexOf(question.showIf.field) === -1) {
+
+            names.push(question.showIf.field);
+
+        }
+
+    });
+
+    return names;
+
+}
+
+// A blank or non-numeric field hides the question, so a missing value never opens a gate.
+function isQuestionShown(question, external) {
+
+    if (!question.showIf) {
+
+        return true;
+
+    }
+
+    var raw = String((external || {})[question.showIf.field] || "").trim();
+
+    return raw !== "" && Number(raw) > question.showIf.above;
+
+}
+
+function answerMatches(source, answer, values) {
+
+    if (answer === undefined) {
+
+        return false;
+
+    }
+
+    if (STORAGE_KINDS[source.type] === "perPeerBinary") {
+
+        return Boolean(answer);
+
+    }
+
+    if (STORAGE_KINDS[source.type] === "perPeerMulti") {
+
+        return answer.selected.some(function (value) {
+
+            return values.indexOf(value) !== -1;
+
+        });
+
+    }
+
+    return values.indexOf(answer) !== -1;
+
+}
+
+// A peer is asked about only when an earlier answer about that same peer qualifies them.
+function isPeerEligible(config, state, question, slot) {
+
+    if (!isQuestionShown(question, state.external)) {
+
+        return false;
+
+    }
+
+    if (!question.forPeers) {
+
+        return true;
+
+    }
+
+    var source = findQuestion(config, question.forPeers.question);
+
+    if (!isPeerEligible(config, state, source, slot)) {
+
+        return false;
+
+    }
+
+    return answerMatches(source, (state.answers[source.id] || {})[slot], question.forPeers.values || []);
+
+}
+
+function eligiblePeers(config, state, question) {
+
+    return state.peers.filter(function (peer) {
+
+        return isPeerEligible(config, state, question, peer.slot);
+
+    });
+
+}
+
 function fieldNames(config) {
 
     var names = [FIELD_COMPLETE, FIELD_PEER_COUNT, FIELD_SAME_NAME];
@@ -94,7 +227,15 @@ function fieldNames(config) {
 
     config.questions.forEach(function (question) {
 
-        if (STORAGE_KINDS[question.type] === "pairwise") {
+        var kind = STORAGE_KINDS[question.type];
+
+        if (kind === "none") {
+
+            return;
+
+        }
+
+        if (kind === "pairwise") {
 
             forEachPair(config.maxPeers, function (a, b) {
 
@@ -108,7 +249,25 @@ function fieldNames(config) {
 
         for (var number = 1; number <= config.maxPeers; number++) {
 
-            names.push(peerField(number, question.id));
+            if (kind !== "perPeerMulti") {
+
+                names.push(peerField(number, question.id));
+
+                continue;
+
+            }
+
+            question.options.forEach(function (option) {
+
+                names.push(peerField(number, optionField(question, option)));
+
+                if (option.textEntry) {
+
+                    names.push(peerField(number, optionTextField(question, option)));
+
+                }
+
+            });
 
         }
 
@@ -153,9 +312,42 @@ function validateConfig(config) {
 
         }
 
-        if (STORAGE_KINDS[question.type] === "perPeer" && !(question.options && question.options.length)) {
+        if (NEEDS_OPTIONS[question.type] && !(question.options && question.options.length)) {
 
             errors.push(label + ": needs options");
+
+        }
+
+        if (question.forPeers) {
+
+            var source = findQuestion(config, question.forPeers.question);
+            var sourceKind = source && STORAGE_KINDS[source.type];
+
+            if (!source || source === question || config.questions.indexOf(source) > index) {
+
+                errors.push(label + ": forPeers must name an earlier question");
+
+            } else if (["perPeer", "perPeerMulti", "perPeerBinary"].indexOf(sourceKind) === -1) {
+
+                errors.push(label + ": forPeers question must ask about each peer");
+
+            } else if (sourceKind !== "perPeerBinary" && !(question.forPeers.values && question.forPeers.values.length)) {
+
+                errors.push(label + ": forPeers needs values");
+
+            }
+
+            if (STORAGE_KINDS[question.type] === "pairwise") {
+
+                errors.push(label + ": ties cannot use forPeers");
+
+            }
+
+        }
+
+        if (question.showIf && !(/^[A-Za-z][A-Za-z0-9_]*$/.test(question.showIf.field || "") && typeof question.showIf.above === "number")) {
+
+            errors.push(label + ": showIf needs a field name and a numeric above");
 
         }
 
@@ -198,6 +390,12 @@ function buildRecord(config, state) {
         var kind = STORAGE_KINDS[question.type];
         var answers = state.answers[question.id] || {};
 
+        if (kind === "none" || !isQuestionShown(question, state.external)) {
+
+            return;
+
+        }
+
         if (kind === "pairwise") {
 
             state.peers.forEach(function (peer, index) {
@@ -216,16 +414,36 @@ function buildRecord(config, state) {
 
         }
 
-        state.peers.forEach(function (peer) {
+        // Peers a question skipped stay blank, so "not asked" never reads as "no".
+        eligiblePeers(config, state, question).forEach(function (peer) {
 
             var value = answers[peer.slot];
-            var field = peerField(numberBySlot[peer.slot], question.id);
+            var number = numberBySlot[peer.slot];
+            var field = peerField(number, question.id);
 
-            if (kind === "perPeerBinary") {
+            if (kind === "perPeerMulti") {
+
+                var selected = value ? value.selected : [];
+
+                question.options.forEach(function (option) {
+
+                    var checked = selected.indexOf(option.value) !== -1;
+
+                    record[peerField(number, optionField(question, option))] = checked ? "1" : "0";
+
+                    if (option.textEntry && checked) {
+
+                        record[peerField(number, optionTextField(question, option))] = String(value.text || "").trim();
+
+                    }
+
+                });
+
+            } else if (kind === "perPeerBinary") {
 
                 record[field] = value ? "1" : "0";
 
-            } else if (value !== undefined) {
+            } else if (value !== undefined && value !== "") {
 
                 record[field] = String(value);
 
@@ -248,6 +466,9 @@ if (typeof module !== "undefined") {
         normalizeName: normalizeName,
         findDuplicatePairs: findDuplicatePairs,
         tieKey: tieKey,
+        gateFields: gateFields,
+        isQuestionShown: isQuestionShown,
+        eligiblePeers: eligiblePeers,
         fieldNames: fieldNames,
         validateConfig: validateConfig,
         buildRecord: buildRecord,

@@ -37,7 +37,7 @@ function embeddedField(name) {
 
 }
 
-function buildQsf(questionJs, fields) {
+function buildQsf(questionJs, fields, gates) {
 
     var blocks = [
 
@@ -75,7 +75,8 @@ function buildQsf(questionJs, fields) {
 
                 Type: "EmbeddedData",
                 FlowID: "FL_2",
-                EmbeddedData: fields.map(embeddedField)
+                // Gate fields are declared blank so a test link like ?self_drinks=3 can set them.
+                EmbeddedData: fields.concat(gates || []).map(embeddedField)
 
             },
 

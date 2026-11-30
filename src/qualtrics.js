@@ -16,6 +16,24 @@ function readField(engine, name) {
 
 }
 
+// Qualtrics fills piped text into question JS on every layout; the API read covers the paste-in fallback.
+function readGateFields(engine, config) {
+
+    var values = {};
+
+    gateFields(config).forEach(function (name) {
+
+        var piped = GENSI_PIPED[name];
+
+        // Written as a regex so the bundle holds no stray "$" + "{" for Qualtrics to try to pipe.
+        values[name] = piped && !/^\$\{/.test(piped) ? piped : readField(engine, name);
+
+    });
+
+    return values;
+
+}
+
 // Layouts disagree on which setter persists, and a field only one of them owns is simply ignored.
 function writeField(engine, name, value) {
 
@@ -145,7 +163,7 @@ function mount(engine, question) {
         unmount();
         clickNext(question);
 
-    });
+    }, readGateFields(engine, GENSI_CONFIG));
 
     return unmount;
 

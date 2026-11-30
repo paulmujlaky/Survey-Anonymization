@@ -70,6 +70,33 @@
 
 }
 
+.gensi-hint {
+
+    margin: 0;
+    color: var(--gensi-muted);
+    font-size: 14px;
+
+}
+
+.gensi-bullets {
+
+    margin: 0 0 16px;
+    padding-left: 22px;
+
+}
+
+.gensi-bullets li + li {
+
+    margin-top: 6px;
+
+}
+
+.gensi-node-focus + .gensi-name-input {
+
+    margin-top: 16px;
+
+}
+
 .gensi-privacy {
 
     margin: 0 0 16px;
@@ -333,6 +360,13 @@
     border-color: var(--gensi-accent);
     background: var(--gensi-accent);
     color: #ffffff;
+
+}
+
+.gensi-button:disabled {
+
+    opacity: 0.55;
+    cursor: not-allowed;
 
 }
 

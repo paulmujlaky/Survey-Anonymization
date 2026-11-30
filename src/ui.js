@@ -158,7 +158,7 @@ var QUESTION_TYPES = {
 
         isComplete: function (app, step) {
 
-            return app.everyPeerAnswered(step.question);
+            return app.everyPeerAnswered(step.question, step.peers);
 
         },
 
@@ -185,7 +185,7 @@ var QUESTION_TYPES = {
 
             function addNodes(container, value) {
 
-                app.peers().forEach(function (peer) {
+                step.peers.forEach(function (peer) {
 
                     var current = answers[peer.slot] === undefined ? "" : String(answers[peer.slot]);
 
@@ -352,7 +352,7 @@ var QUESTION_TYPES = {
             var answers = app.answersFor(step.question);
             var list = el("div", "gensi-node-list");
 
-            app.peers().forEach(function (peer) {
+            step.peers.forEach(function (peer) {
 
                 var node = makeButton("gensi-node", peer.name, function () {
 
@@ -401,7 +401,7 @@ var QUESTION_TYPES = {
         render: function (app, step, body) {
 
             var answers = app.answersFor(step.question);
-            var peers = app.peers();
+            var peers = step.peers;
             var stage = el("div", "gensi-network");
             var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
             var positions = {};
@@ -498,11 +498,307 @@ var QUESTION_TYPES = {
 
         }
 
+    },
+
+    checkboxes: {
+
+        steps: function (question, peers) {
+
+            return peers.map(function (peer) {
+
+                return {
+
+                    question: question,
+                    focus: peer
+
+                };
+
+            });
+
+        },
+
+        isComplete: function (app, step) {
+
+            var answer = app.answersFor(step.question)[step.focus.slot];
+
+            return Boolean(answer && answer.selected.length);
+
+        },
+
+        render: function (app, step, body) {
+
+            var answers = app.answersFor(step.question);
+            var list = el("div", "gensi-choices");
+
+            if (!answers[step.focus.slot]) {
+
+                answers[step.focus.slot] = {
+
+                    selected: [],
+                    text: ""
+
+                };
+
+            }
+
+            var answer = answers[step.focus.slot];
+
+            body.appendChild(el("div", "gensi-node gensi-node-focus", step.focus.name));
+
+            step.question.options.forEach(function (option) {
+
+                var input = option.textEntry ? makeTextInput(answer.text, 100) : null;
+
+                var button = makeButton("gensi-choice", option.label, function () {
+
+                    var position = answer.selected.indexOf(option.value);
+
+                    if (position === -1) {
+
+                        answer.selected.push(option.value);
+
+                    } else {
+
+                        answer.selected.splice(position, 1);
+
+                    }
+
+                    showState();
+
+                });
+
+                function showState() {
+
+                    var checked = answer.selected.indexOf(option.value) !== -1;
+
+                    button.classList.toggle("gensi-choice-active", checked);
+                    button.setAttribute("aria-pressed", String(checked));
+
+                    if (input) {
+
+                        input.hidden = !checked;
+
+                    }
+
+                }
+
+                list.appendChild(button);
+
+                if (input) {
+
+                    input.setAttribute("aria-label", option.label);
+                    input.addEventListener("input", function () {
+
+                        answer.text = input.value;
+
+                    });
+
+                    list.appendChild(input);
+
+                }
+
+                showState();
+
+            });
+
+            body.appendChild(list);
+
+        }
+
+    },
+
+    text: {
+
+        steps: function (question, peers) {
+
+            return peers.map(function (peer) {
+
+                return {
+
+                    question: question,
+                    focus: peer
+
+                };
+
+            });
+
+        },
+
+        isComplete: function (app, step) {
+
+            return app.answersFor(step.question)[step.focus.slot] !== undefined;
+
+        },
+
+        render: function (app, step, body) {
+
+            var answers = app.answersFor(step.question);
+            var input = makeTextInput(answers[step.focus.slot] || "", step.question.maxLength || 100);
+
+            input.setAttribute("aria-label", step.question.prompt.replace("{name}", step.focus.name));
+
+            input.addEventListener("input", function () {
+
+                if (input.value.trim()) {
+
+                    answers[step.focus.slot] = input.value.trim();
+
+                } else {
+
+                    delete answers[step.focus.slot];
+
+                }
+
+            });
+
+            input.addEventListener("keydown", function (event) {
+
+                if (event.key === "Enter") {
+
+                    event.preventDefault();
+                    app.submit();
+
+                }
+
+            });
+
+            body.appendChild(el("div", "gensi-node gensi-node-focus", step.focus.name));
+            body.appendChild(input);
+
+        }
+
+    },
+
+    number: {
+
+        steps: function (question) {
+
+            return [{
+
+                question: question
+
+            }];
+
+        },
+
+        isComplete: function (app, step) {
+
+            return app.everyPeerAnswered(step.question, step.peers);
+
+        },
+
+        render: function (app, step, body) {
+
+            var answers = app.answersFor(step.question);
+            var list = el("div", "gensi-name-list");
+
+            step.peers.forEach(function (peer) {
+
+                var row = el("label", "gensi-name-row");
+                var input = makeTextInput(answers[peer.slot] === undefined ? "" : String(answers[peer.slot]), 3);
+                var hint = el("span", "gensi-name-hint");
+
+                input.inputMode = "numeric";
+
+                input.addEventListener("input", function () {
+
+                    var value = input.value.trim();
+                    var valid = /^\d+$/.test(value) && Number(value) >= step.question.min && Number(value) <= step.question.max;
+
+                    if (valid) {
+
+                        answers[peer.slot] = Number(value);
+
+                    } else {
+
+                        delete answers[peer.slot];
+
+                    }
+
+                    hint.textContent = value && !valid ? fill(app.text.numberHint, {
+
+                        min: step.question.min,
+                        max: step.question.max
+
+                    }) : "";
+
+                });
+
+                row.appendChild(el("span", "gensi-name-label", peer.name));
+                row.appendChild(input);
+                row.appendChild(hint);
+                list.appendChild(row);
+
+            });
+
+            body.appendChild(list);
+
+        }
+
+    },
+
+    info: {
+
+        steps: function (question) {
+
+            return [{
+
+                question: question
+
+            }];
+
+        },
+
+        isComplete: function () {
+
+            return true;
+
+        },
+
+        secondsLeft: function (app, step) {
+
+            var started = app.firstShown(step.question);
+
+            return Math.max(0, Math.ceil((started + 1000 * (step.question.minSeconds || 0) - Date.now()) / 1000));
+
+        },
+
+        render: function (app, step, body) {
+
+            var list = el("ul", "gensi-bullets");
+
+            (step.question.bullets || []).forEach(function (line) {
+
+                list.appendChild(el("li", "", line));
+
+            });
+
+            body.appendChild(list);
+
+        }
+
     }
 
 };
 
-function createApp(root, config, onFinish) {
+// No name attribute and autofill/spellcheck off: nothing here can be serialized or sent.
+function makeTextInput(value, maxLength) {
+
+    var input = el("input", "gensi-name-input");
+
+    input.type = "text";
+    input.value = value;
+    input.maxLength = maxLength;
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    input.setAttribute("data-lpignore", "true");
+    input.setAttribute("data-1p-ignore", "true");
+
+    return input;
+
+}
+
+function createApp(root, config, onFinish, external) {
 
     var text = config.text;
 
@@ -511,23 +807,20 @@ function createApp(root, config, onFinish) {
         slots: [],
         peers: [],
         answers: {},
-        confirmedPairs: []
+        confirmedPairs: [],
+        external: external || {}
 
     };
 
     var stepIndex = 0;
+    var shownAt = {};
+    var ticker = null;
 
     var app = {
 
         root: root,
         text: text,
         selectedSlot: null,
-
-        peers: function () {
-
-            return state.peers;
-
-        },
 
         answersFor: function (question) {
 
@@ -541,11 +834,11 @@ function createApp(root, config, onFinish) {
 
         },
 
-        everyPeerAnswered: function (question) {
+        everyPeerAnswered: function (question, peers) {
 
             var answers = app.answersFor(question);
 
-            return state.peers.every(function (peer) {
+            return peers.every(function (peer) {
 
                 return answers[peer.slot] !== undefined;
 
@@ -553,9 +846,28 @@ function createApp(root, config, onFinish) {
 
         },
 
+        // A reading hold runs once; coming back to the page later does not restart it.
+        firstShown: function (question) {
+
+            if (!shownAt[question.id]) {
+
+                shownAt[question.id] = Date.now();
+
+            }
+
+            return shownAt[question.id];
+
+        },
+
         advance: function () {
 
             goTo(stepIndex + 1);
+
+        },
+
+        submit: function () {
+
+            next();
 
         },
 
@@ -577,10 +889,20 @@ function createApp(root, config, onFinish) {
 
         }];
 
+        // Recomputed on every render, so a changed answer adds or drops later follow-up pages.
         config.questions.forEach(function (question) {
 
-            QUESTION_TYPES[question.type].steps(question, state.peers).forEach(function (step) {
+            var peers = eligiblePeers(config, state, question);
 
+            if (question.type !== "info" && peers.length === 0) {
+
+                return;
+
+            }
+
+            QUESTION_TYPES[question.type].steps(question, peers).forEach(function (step) {
+
+                step.peers = peers;
                 list.push(step);
 
             });
@@ -821,11 +1143,20 @@ function createApp(root, config, onFinish) {
 
         var record = buildRecord(config, state);
 
+        clearInterval(ticker);
         state.slots = [];
         state.peers = [];
         root.textContent = "";
 
         onFinish(record);
+
+    }
+
+    function secondsLeft(step) {
+
+        var type = !step.names && QUESTION_TYPES[step.question.type];
+
+        return type && type.secondsLeft ? type.secondsLeft(app, step) : 0;
 
     }
 
@@ -852,6 +1183,12 @@ function createApp(root, config, onFinish) {
         if (step.names) {
 
             submitNames();
+
+            return;
+
+        }
+
+        if (secondsLeft(step) > 0) {
 
             return;
 
@@ -921,19 +1258,11 @@ function createApp(root, config, onFinish) {
         state.slots.forEach(function (name, slot) {
 
             var row = el("label", "gensi-name-row");
-            var input = el("input", "gensi-name-input");
+            var input = makeTextInput(name, config.maxNameLength);
             var hint = el("span", "gensi-name-hint");
 
-            // No name attribute and autofill/spellcheck off: nothing here can be serialized or sent.
-            input.type = "text";
-            input.value = name;
-            input.maxLength = config.maxNameLength;
             input.placeholder = text.namePlaceholder;
-            input.autocomplete = "off";
-            input.spellcheck = false;
             input.setAttribute("autocapitalize", "words");
-            input.setAttribute("data-lpignore", "true");
-            input.setAttribute("data-1p-ignore", "true");
 
             input.addEventListener("input", function () {
 
@@ -980,6 +1309,15 @@ function createApp(root, config, onFinish) {
 
         });
 
+        var notes = el("ul", "gensi-bullets");
+
+        text.namesNotes.forEach(function (line) {
+
+            notes.appendChild(el("li", "", line));
+
+        });
+
+        body.appendChild(notes);
         body.appendChild(el("p", "gensi-privacy", text.namesPrivacy));
         body.appendChild(list);
         refreshHints();
@@ -1009,7 +1347,8 @@ function createApp(root, config, onFinish) {
             panel.appendChild(el("h1", "gensi-title", text.namesTitle));
             var intro = fill(text.namesPrompt, {
 
-                max: config.maxPeers
+                min: config.minPeers,
+            max: config.maxPeers
 
             });
 
@@ -1024,7 +1363,20 @@ function createApp(root, config, onFinish) {
 
             });
 
+            if (step.question.title) {
+
+                panel.appendChild(el("h1", "gensi-title", step.question.title));
+
+            }
+
             panel.appendChild(el("p", "gensi-prompt", prompt));
+
+            if (step.question.type === "dragBoxes") {
+
+                panel.appendChild(el("p", "gensi-hint", text.dragHint));
+
+            }
+
             QUESTION_TYPES[step.question.type].render(app, step, body);
 
         }
@@ -1042,8 +1394,40 @@ function createApp(root, config, onFinish) {
         }
 
         var isLast = stepIndex === list.length - 1 && !step.names;
+        var nextLabel = isLast ? text.finish : text.next;
+        var nextButton = makeButton("gensi-button gensi-button-primary", nextLabel, next);
 
-        footer.appendChild(makeButton("gensi-button gensi-button-primary", isLast ? text.finish : text.next, next));
+        // Only the button updates while the hold counts down, so the page never jumps mid-read.
+        function showHold() {
+
+            var left = secondsLeft(step);
+
+            nextButton.disabled = left > 0;
+            nextButton.textContent = left > 0 ? fill(text.waitLabel, {
+
+                next: nextLabel,
+                seconds: left
+
+            }) : nextLabel;
+
+            if (left === 0) {
+
+                clearInterval(ticker);
+
+            }
+
+        }
+
+        clearInterval(ticker);
+        showHold();
+
+        if (nextButton.disabled) {
+
+            ticker = setInterval(showHold, 250);
+
+        }
+
+        footer.appendChild(nextButton);
         panel.appendChild(footer);
         root.appendChild(panel);
         root.scrollTop = 0;
