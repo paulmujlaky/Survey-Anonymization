@@ -1,5 +1,8 @@
 var test = require("node:test");
 var assert = require("node:assert");
+var fs = require("fs");
+var path = require("path");
+var vm = require("vm");
 
 var config = require("../src/config.js");
 var core = require("../src/core.js");
@@ -91,6 +94,48 @@ function stateWithPeers() {
             knows: {
 
                 "0-4": true
+
+            },
+
+            // Peer 1 Fairfield student, peer 2 sibling, peer 3 non-Fairfield peer.
+            relationship: {
+
+                0: 1,
+                3: 3,
+                4: 2
+
+            },
+
+            relationship_type: {
+
+                0: 9,
+                3: 1,
+                4: 5
+
+            },
+
+            relationship_type_other: {
+
+                0: "Cousin's friend",
+                3: "Stale"
+
+            },
+
+            post_general: {
+
+                0: 0
+
+            },
+
+            post_feelings: {
+
+                0: 5
+
+            },
+
+            post_reaction_text: {
+
+                value: "  It makes me want to drink more  "
 
             }
 
@@ -233,6 +278,168 @@ test("showIf hides a question unless the outside field is above the cutoff", fun
 
     assert.strictEqual(core.buildRecord(config, state).peer1_drink_with, "3");
     assert.deepStrictEqual(core.gateFields(config), ["self_drinks"]);
+
+});
+
+test("self_drinks gate accepts any capitalization and treats blank or text as 0", function () {
+
+    var drinkWith = config.questions.filter(function (question) {
+
+        return question.id === "drink_with";
+
+    })[0];
+
+    function shown(external) {
+
+        return core.isQuestionShown(drinkWith, external);
+
+    }
+
+    assert.deepStrictEqual(core.fieldSpellings("self_drinks"), ["self_drinks", "Self_Drinks"]);
+    assert.strictEqual(shown({ self_drinks: "2" }), true);
+    assert.strictEqual(shown({ Self_Drinks: "2" }), true);
+    assert.strictEqual(shown({ SELF_DRINKS: "2" }), true);
+    assert.strictEqual(shown({ self_drinks: "", Self_Drinks: "1" }), true);
+    assert.strictEqual(shown({ Self_Drinks: "0" }), false);
+    assert.strictEqual(shown({ self_drinks: " " }), false);
+    assert.strictEqual(shown({ self_drinks: "yes" }), false);
+    assert.strictEqual(shown({}), false);
+    assert.strictEqual(shown(undefined), false);
+
+});
+
+test("Q3 asks only Fairfield students and non-Fairfield peers, and 3a only those marked Other", function () {
+
+    var state = stateWithPeers();
+    var record = core.buildRecord(config, state);
+    var relationshipType = config.questions.filter(function (question) {
+
+        return question.id === "relationship_type";
+
+    })[0];
+
+    assert.deepStrictEqual(core.eligiblePeers(config, state, relationshipType).map(function (peer) {
+
+        return peer.slot;
+
+    }), [0, 4]);
+
+    assert.strictEqual(record.peer1_relationship_type, "9");
+    assert.strictEqual(record.peer2_relationship_type, "");
+    assert.strictEqual(record.peer3_relationship_type, "5");
+    assert.strictEqual(record.peer1_relationship_type_other, "Cousin's friend");
+    assert.strictEqual(record.peer2_relationship_type_other, "");
+    assert.strictEqual(record.peer3_relationship_type_other, "");
+
+    // Nobody qualifying means an empty page list, which the UI skips.
+    state.answers.relationship = {
+
+        0: 3,
+        3: 4,
+        4: 3
+
+    };
+
+    assert.deepStrictEqual(core.eligiblePeers(config, state, relationshipType), []);
+
+});
+
+test("Dec 14 questions keep their order, ids and options", function () {
+
+    var ids = config.questions.map(function (question) {
+
+        return question.id;
+
+    });
+
+    assert.deepStrictEqual(ids.slice(ids.indexOf("relationship_type"), ids.indexOf("relationship_type") + 2), ["relationship_type", "relationship_type_other"]);
+    assert.deepStrictEqual(ids.slice(-4), ["post_comments", "post_general", "post_feelings", "post_reaction_text"]);
+
+    function labels(id) {
+
+        return config.questions[ids.indexOf(id)].options.map(function (option) {
+
+            return option.value + " " + option.label;
+
+        });
+
+    }
+
+    assert.strictEqual(labels("relationship_type")[8], "9 Other");
+    assert.strictEqual(labels("relationship_type")[7], "8 Co-worker");
+    assert.deepStrictEqual(labels("post_general"), labels("post_comments"));
+    assert.deepStrictEqual(labels("post_feelings"), ["1 Very negatively", "2 Somewhat negatively", "3 Neutral", "4 Somewhat positively", "5 Very positively"]);
+    assert.strictEqual(config.questions[ids.indexOf("post_reaction_text")].type, "textarea");
+
+});
+
+test("open response is one trimmed field per participant", function () {
+
+    var record = core.buildRecord(config, stateWithPeers());
+    var names = core.fieldNames(config);
+
+    assert.strictEqual(record.post_reaction_text, "It makes me want to drink more");
+    assert.strictEqual(record.peer1_post_general, "0");
+    assert.strictEqual(record.peer1_post_feelings, "5");
+    assert.strictEqual(names.filter(function (name) {
+
+        return name.indexOf("post_reaction_text") !== -1;
+
+    }).length, 1);
+
+});
+
+test("bolded peer names render as text, never as markup", function () {
+
+    var source = fs.readFileSync(path.join(__dirname, "..", "src", "ui.js"), "utf8");
+
+    function node(tag) {
+
+        return {
+
+            tag: tag,
+            children: [],
+            textContent: "",
+            appendChild: function (child) {
+
+                this.children.push(child);
+
+            }
+
+        };
+
+    }
+
+    var context = {
+
+        document: {
+
+            createElement: node,
+            createTextNode: function (text) {
+
+                return {
+
+                    tag: "#text",
+                    textContent: text
+
+                };
+
+            }
+
+        }
+
+    };
+
+    vm.runInNewContext(source, context);
+
+    var prompt = context.promptWithName("Who among these people knows {name}? Select everyone.", "<b>x</b>");
+
+    assert.ok(!/innerHTML|insertAdjacentHTML|outerHTML/.test(source));
+    assert.deepStrictEqual(prompt.children.map(function (child) {
+
+        return child.tag + ":" + child.textContent;
+
+    }), ["#text:Who among these people knows ", "strong:<b>x</b>", "#text:? Select everyone."]);
 
 });
 

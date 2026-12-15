@@ -17,11 +17,11 @@ function readField(engine, name) {
 }
 
 // Qualtrics fills piped text into question JS on every layout; the API read covers the paste-in fallback.
-function readGateFields(engine, config) {
+function readGateFields(engine) {
 
     var values = {};
 
-    gateFields(config).forEach(function (name) {
+    Object.keys(GENSI_PIPED).forEach(function (name) {
 
         var piped = GENSI_PIPED[name];
 
@@ -163,7 +163,7 @@ function mount(engine, question) {
         unmount();
         clickNext(question);
 
-    }, readGateFields(engine, GENSI_CONFIG));
+    }, readGateFields(engine));
 
     return unmount;
 

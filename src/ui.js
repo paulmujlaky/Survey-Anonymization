@@ -28,6 +28,27 @@ function fill(template, values) {
 
 }
 
+// The peer name goes in as a text node inside <strong>, so a typed name can never become markup.
+function promptWithName(template, name) {
+
+    var prompt = el("p", "gensi-prompt");
+
+    template.split("{name}").forEach(function (part, index) {
+
+        if (index > 0) {
+
+            prompt.appendChild(el("strong", "", name));
+
+        }
+
+        prompt.appendChild(document.createTextNode(part));
+
+    });
+
+    return prompt;
+
+}
+
 function makeButton(className, label, onClick) {
 
     var button = el("button", className, label);
@@ -737,6 +758,42 @@ var QUESTION_TYPES = {
 
     },
 
+    textarea: {
+
+        steps: function (question) {
+
+            return [{
+
+                question: question
+
+            }];
+
+        },
+
+        isComplete: function (app, step) {
+
+            return Boolean(app.answersFor(step.question).value);
+
+        },
+
+        render: function (app, step, body) {
+
+            var answers = app.answersFor(step.question);
+            var input = makeTextInput(answers.value || "", step.question.maxLength || 2000, true);
+
+            input.setAttribute("aria-label", step.question.prompt);
+            input.addEventListener("input", function () {
+
+                answers.value = input.value.trim();
+
+            });
+
+            body.appendChild(input);
+
+        }
+
+    },
+
     info: {
 
         steps: function (question) {
@@ -782,11 +839,20 @@ var QUESTION_TYPES = {
 };
 
 // No name attribute and autofill/spellcheck off: nothing here can be serialized or sent.
-function makeTextInput(value, maxLength) {
+function makeTextInput(value, maxLength, multiline) {
 
-    var input = el("input", "gensi-name-input");
+    var input = el(multiline ? "textarea" : "input", "gensi-name-input");
 
-    input.type = "text";
+    if (multiline) {
+
+        input.rows = 8;
+
+    } else {
+
+        input.type = "text";
+
+    }
+
     input.value = value;
     input.maxLength = maxLength;
     input.autocomplete = "off";
@@ -1002,6 +1068,12 @@ function createApp(root, config, onFinish, external) {
         config.questions.forEach(function (question) {
 
             var answers = state.answers[question.id] || {};
+
+            if (STORAGE_KINDS[question.type] === "single") {
+
+                return;
+
+            }
 
             Object.keys(answers).forEach(function (key) {
 
@@ -1317,8 +1389,8 @@ function createApp(root, config, onFinish, external) {
 
         });
 
+        body.appendChild(el("p", "gensi-privacy", text.namesInstruction));
         body.appendChild(notes);
-        body.appendChild(el("p", "gensi-privacy", text.namesPrivacy));
         body.appendChild(list);
         refreshHints();
 
@@ -1357,19 +1429,13 @@ function createApp(root, config, onFinish, external) {
 
         } else {
 
-            var prompt = fill(step.question.prompt, {
-
-                name: step.focus ? step.focus.name : ""
-
-            });
-
             if (step.question.title) {
 
                 panel.appendChild(el("h1", "gensi-title", step.question.title));
 
             }
 
-            panel.appendChild(el("p", "gensi-prompt", prompt));
+            panel.appendChild(promptWithName(step.question.prompt, step.focus ? step.focus.name : ""));
 
             if (step.question.type === "dragBoxes") {
 

@@ -11,6 +11,7 @@ var STORAGE_KINDS = {
     checkboxes: "perPeerMulti",
     clickSelect: "perPeerBinary",
     ties: "pairwise",
+    textarea: "single",
     info: "none"
 
 };
@@ -135,6 +136,33 @@ function gateFields(config) {
 
 }
 
+// Embedded Data names are case-sensitive, so a gate is read under both spellings researchers use.
+function fieldSpellings(name) {
+
+    var title = name.replace(/(^|_)([a-z])/g, function (match, separator, letter) {
+
+        return separator + letter.toUpperCase();
+
+    });
+
+    return title === name ? [name] : [name, title];
+
+}
+
+// The first non-blank value whose name matches in any case.
+function gateValue(external, field) {
+
+    var values = external || {};
+    var match = Object.keys(values).filter(function (name) {
+
+        return name.toLowerCase() === field.toLowerCase() && String(values[name] || "").trim() !== "";
+
+    })[0];
+
+    return match ? String(values[match]).trim() : "";
+
+}
+
 // A blank or non-numeric field hides the question, so a missing value never opens a gate.
 function isQuestionShown(question, external) {
 
@@ -144,7 +172,7 @@ function isQuestionShown(question, external) {
 
     }
 
-    var raw = String((external || {})[question.showIf.field] || "").trim();
+    var raw = gateValue(external, question.showIf.field);
 
     return raw !== "" && Number(raw) > question.showIf.above;
 
@@ -230,6 +258,14 @@ function fieldNames(config) {
         var kind = STORAGE_KINDS[question.type];
 
         if (kind === "none") {
+
+            return;
+
+        }
+
+        if (kind === "single") {
+
+            names.push(question.id);
 
             return;
 
@@ -396,6 +432,14 @@ function buildRecord(config, state) {
 
         }
 
+        if (kind === "single") {
+
+            record[question.id] = String(answers.value || "").trim();
+
+            return;
+
+        }
+
         if (kind === "pairwise") {
 
             state.peers.forEach(function (peer, index) {
@@ -467,6 +511,7 @@ if (typeof module !== "undefined") {
         findDuplicatePairs: findDuplicatePairs,
         tieKey: tieKey,
         gateFields: gateFields,
+        fieldSpellings: fieldSpellings,
         isQuestionShown: isQuestionShown,
         eligiblePeers: eligiblePeers,
         fieldNames: fieldNames,

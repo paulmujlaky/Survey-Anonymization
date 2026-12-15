@@ -31,20 +31,24 @@ window.fetch = function (url, options) {
 
 };
 
-var selfDrinks = new URLSearchParams(location.search).get("self_drinks");
-
 if (preset) {
 
     saved.gensi_complete = "1";
 
 }
 
-// Stands in for the Survey Flow field; try ?self_drinks=0 and ?self_drinks=3.
-if (selfDrinks !== null) {
+// Stands in for the Survey Flow field; try ?self_drinks=0, ?self_drinks=3 or ?Self_Drinks=3.
+["self_drinks", "Self_Drinks"].forEach(function (name) {
 
-    saved.self_drinks = selfDrinks;
+    var value = new URLSearchParams(location.search).get(name);
 
-}
+    if (value !== null) {
+
+        saved[name] = value;
+
+    }
+
+});
 
 window.mockQuestion = {
 
