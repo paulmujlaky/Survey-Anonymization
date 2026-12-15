@@ -52,15 +52,15 @@ var GENSI_CONFIG = {
     text: {
 
         namesTitle: "People you spend time with",
-        namesPrompt: "Below, please list {min}-{max} people who you spend time with socially and consider friends (e.g., someone you would go with to a party and not just see at a party), including other Fairfield students and non-Fairfield friends or peers. Use a first name or a nickname, one person per box.",
+        namesPrompt: "Below, please list the {min}-{max} people who you spend the most time with socially and consider friends (e.g., someone you would go with to a party and not just see at a party), including other Fairfield students and non-Fairfield friends or peers.",
+        namesInstruction: "Use a first name or a nickname, one person per box (this information is not stored as data; it will just be used in the next several questions. The researchers will not be able to view the names you enter.)",
         namesNotes: [
 
             "You will be asked some specific questions about these people on the next pages",
             "You can name up to 10 individuals, but you don't have to use all 10 spaces",
-            "Identifying people at Fairfield who you spend time with socially enables us to understand more about social connections - this is critical to the success of the study"
+            "Answering questions about people who you spend time with socially enables us to understand more about social connections - this is critical to the success of the study"
 
         ],
-        namesPrivacy: "This information is not stored as data; it will just be used in the next several questions.",
         namePlaceholder: "First name",
         peerLabel: "Person {n}",
 
@@ -155,6 +155,13 @@ var GENSI_CONFIG = {
             id: "relationship_type",
             type: "dragBoxes",
             prompt: "Which category best describes your relationship with each person?",
+            // Only Other Fairfield students and Non-Fairfield peers; siblings and "Other" skip it.
+            forPeers: {
+
+                question: "relationship",
+                values: [1, 2]
+
+            },
             options: [
 
                 {
@@ -211,9 +218,30 @@ var GENSI_CONFIG = {
                     value: 8,
                     label: "Co-worker"
 
+                },
+
+                {
+
+                    value: 9,
+                    label: "Other"
+
                 }
 
             ]
+
+        },
+
+        {
+
+            id: "relationship_type_other",
+            type: "text",
+            prompt: "Who is this person to you?",
+            forPeers: {
+
+                question: "relationship_type",
+                values: [9]
+
+            }
 
         },
 
@@ -506,7 +534,7 @@ var GENSI_CONFIG = {
             id: "drink_with",
             type: "dragBoxes",
             prompt: "In the past 30 days, how often did you drink with each person (while both of you were drinking)?",
-            // self_drinks is set in Survey Flow from the participant's own drinking item.
+            // Set in Survey Flow from the participant's own drinking items; self_drinks or Self_Drinks both work.
             showIf: {
 
                 field: "self_drinks",
@@ -608,6 +636,70 @@ var GENSI_CONFIG = {
             type: "dragBoxes",
             prompt: "In the past 30 days, how often did each person post comments where they were talking about using alcohol on social media?",
             options: frequencyOptions(false)
+
+        },
+
+        {
+
+            id: "post_general",
+            type: "dragBoxes",
+            prompt: "In the past 30 days, how often did each person post or share general content about alcohol on social media, where the person themself was not featured. For example, memes, reposts of other user-generated content, movie clips, adverts, or music videos.",
+            options: frequencyOptions(false)
+
+        },
+
+        {
+
+            id: "post_feelings",
+            type: "dragBoxes",
+            prompt: "To what extent did you feel positively/negatively about the alcohol-related videos, photos, comments, or other content each person posted or shared?",
+            options: [
+
+                {
+
+                    value: 1,
+                    label: "Very negatively"
+
+                },
+
+                {
+
+                    value: 2,
+                    label: "Somewhat negatively"
+
+                },
+
+                {
+
+                    value: 3,
+                    label: "Neutral"
+
+                },
+
+                {
+
+                    value: 4,
+                    label: "Somewhat positively"
+
+                },
+
+                {
+
+                    value: 5,
+                    label: "Very positively"
+
+                }
+
+            ]
+
+        },
+
+        {
+
+            // One answer per participant, not per peer.
+            id: "post_reaction_text",
+            type: "textarea",
+            prompt: "If friends are posting about alcohol, how does that make you feel about drinking alcohol? Please provide as much detail as possible."
 
         }
 

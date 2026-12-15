@@ -29,7 +29,11 @@ var piped = {};
 
 gates.forEach(function (name) {
 
-    piped[name] = "${e://Field/" + name + "}";
+    core.fieldSpellings(name).forEach(function (spelling) {
+
+        piped[spelling] = "${e://Field/" + spelling + "}";
+
+    });
 
 });
 
