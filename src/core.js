@@ -9,6 +9,7 @@ var STORAGE_KINDS = {
     text: "perPeer",
     number: "perPeer",
     checkboxes: "perPeerMulti",
+    grid: "perPeerGrid",
     clickSelect: "perPeerBinary",
     ties: "pairwise",
     textarea: "single",
@@ -20,9 +21,12 @@ var NEEDS_OPTIONS = {
 
     dragBoxes: true,
     choice: true,
-    checkboxes: true
+    checkboxes: true,
+    grid: true
 
 };
+
+var PER_PEER_KINDS = ["perPeer", "perPeerMulti", "perPeerBinary", "perPeerGrid"];
 
 function normalizeName(name) {
 
@@ -117,6 +121,37 @@ function optionTextField(question, option) {
 
 }
 
+function rowField(question, row) {
+
+    return question.id + "_" + row.value;
+
+}
+
+// forPeers is one condition or a list that must all hold; a condition naming several
+// questions holds when any one of them matches.
+function peerConditions(question) {
+
+    if (!question.forPeers) {
+
+        return [];
+
+    }
+
+    var list = Array.isArray(question.forPeers) ? question.forPeers : [question.forPeers];
+
+    return list.map(function (condition) {
+
+        return {
+
+            questions: [].concat(condition.question),
+            values: condition.values || []
+
+        };
+
+    });
+
+}
+
 // Outside fields, set in Survey Flow, that decide whether a whole question is shown.
 function gateFields(config) {
 
@@ -192,6 +227,16 @@ function answerMatches(source, answer, values) {
 
     }
 
+    if (STORAGE_KINDS[source.type] === "perPeerGrid") {
+
+        return Object.keys(answer).some(function (row) {
+
+            return values.indexOf(answer[row]) !== -1;
+
+        });
+
+    }
+
     if (STORAGE_KINDS[source.type] === "perPeerMulti") {
 
         return answer.selected.some(function (value) {
@@ -215,21 +260,18 @@ function isPeerEligible(config, state, question, slot) {
 
     }
 
-    if (!question.forPeers) {
+    return peerConditions(question).every(function (condition) {
 
-        return true;
+        return condition.questions.some(function (id) {
 
-    }
+            var source = findQuestion(config, id);
 
-    var source = findQuestion(config, question.forPeers.question);
+            return isPeerEligible(config, state, source, slot) &&
+                answerMatches(source, (state.answers[source.id] || {})[slot], condition.values);
 
-    if (!isPeerEligible(config, state, source, slot)) {
+        });
 
-        return false;
-
-    }
-
-    return answerMatches(source, (state.answers[source.id] || {})[slot], question.forPeers.values || []);
+    });
 
 }
 
@@ -284,6 +326,18 @@ function fieldNames(config) {
         }
 
         for (var number = 1; number <= config.maxPeers; number++) {
+
+            if (kind === "perPeerGrid") {
+
+                question.rows.forEach(function (row) {
+
+                    names.push(peerField(number, rowField(question, row)));
+
+                });
+
+                continue;
+
+            }
 
             if (kind !== "perPeerMulti") {
 
@@ -354,24 +408,38 @@ function validateConfig(config) {
 
         }
 
+        if (question.type === "grid" && !(question.rows && question.rows.length)) {
+
+            errors.push(label + ": needs rows");
+
+        }
+
         if (question.forPeers) {
 
-            var source = findQuestion(config, question.forPeers.question);
-            var sourceKind = source && STORAGE_KINDS[source.type];
+            peerConditions(question).forEach(function (condition) {
 
-            if (!source || source === question || config.questions.indexOf(source) > index) {
+                condition.questions.forEach(function (id) {
 
-                errors.push(label + ": forPeers must name an earlier question");
+                    var source = findQuestion(config, id);
+                    var sourceKind = source && STORAGE_KINDS[source.type];
 
-            } else if (["perPeer", "perPeerMulti", "perPeerBinary"].indexOf(sourceKind) === -1) {
+                    if (!source || source === question || config.questions.indexOf(source) > index) {
 
-                errors.push(label + ": forPeers question must ask about each peer");
+                        errors.push(label + ": forPeers must name an earlier question");
 
-            } else if (sourceKind !== "perPeerBinary" && !(question.forPeers.values && question.forPeers.values.length)) {
+                    } else if (PER_PEER_KINDS.indexOf(sourceKind) === -1) {
 
-                errors.push(label + ": forPeers needs values");
+                        errors.push(label + ": forPeers question must ask about each peer");
 
-            }
+                    } else if (sourceKind !== "perPeerBinary" && !condition.values.length) {
+
+                        errors.push(label + ": forPeers needs values");
+
+                    }
+
+                });
+
+            });
 
             if (STORAGE_KINDS[question.type] === "pairwise") {
 
@@ -465,7 +533,17 @@ function buildRecord(config, state) {
             var number = numberBySlot[peer.slot];
             var field = peerField(number, question.id);
 
-            if (kind === "perPeerMulti") {
+            if (kind === "perPeerGrid") {
+
+                question.rows.forEach(function (row) {
+
+                    var cell = value ? value[row.value] : undefined;
+
+                    record[peerField(number, rowField(question, row))] = cell === undefined ? "" : String(cell);
+
+                });
+
+            } else if (kind === "perPeerMulti") {
 
                 var selected = value ? value.selected : [];
 

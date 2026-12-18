@@ -28,6 +28,29 @@ function fill(template, values) {
 
 }
 
+// Config text marks bold as **like this**; every piece is a text node, so nothing becomes markup.
+function appendRich(parent, text) {
+
+    String(text).split("**").forEach(function (part, index) {
+
+        if (part) {
+
+            parent.appendChild(index % 2 ? el("strong", "", part) : document.createTextNode(part));
+
+        }
+
+    });
+
+    return parent;
+
+}
+
+function plainText(text) {
+
+    return String(text).split("**").join("");
+
+}
+
 // The peer name goes in as a text node inside <strong>, so a typed name can never become markup.
 function promptWithName(template, name) {
 
@@ -41,7 +64,7 @@ function promptWithName(template, name) {
 
         }
 
-        prompt.appendChild(document.createTextNode(part));
+        appendRich(prompt, part);
 
     });
 
@@ -60,81 +83,86 @@ function makeButton(className, label, onClick) {
 
 }
 
+// The gesture is followed on window, not just the node: on some Macs the node loses the
+// pointerup, which used to leave the ghost stranded and the name never placed.
 function bindDrag(root, node, slot, onDrop) {
 
-    var start = null;
-    var ghost = null;
+    var drag = null;
     var justDragged = false;
 
-    function clearGhost() {
+    function boxAt(x, y) {
 
-        if (ghost) {
+        var target = document.elementFromPoint(x, y);
 
-            ghost.parentNode.removeChild(ghost);
-            ghost = null;
-
-        }
+        return target && target.closest ? target.closest("[data-box]") : null;
 
     }
 
-    node.addEventListener("pointerdown", function (event) {
+    function highlight(box) {
 
-        start = {
+        if (drag.over && drag.over !== box) {
 
-            x: event.clientX,
-            y: event.clientY
+            drag.over.classList.remove("gensi-box-over");
 
-        };
+        }
 
-        justDragged = false;
-        node.setPointerCapture(event.pointerId);
+        if (box) {
 
-    });
+            box.classList.add("gensi-box-over");
 
-    node.addEventListener("pointermove", function (event) {
+        }
 
-        if (!start) {
+        drag.over = box;
+
+    }
+
+    function stop() {
+
+        window.removeEventListener("pointermove", onMove, true);
+        window.removeEventListener("pointerup", onUp, true);
+        window.removeEventListener("pointercancel", onCancel, true);
+        window.removeEventListener("mouseup", onUp, true);
+        window.removeEventListener("blur", onCancel);
+
+        var finished = drag;
+
+        if (finished.ghost && finished.ghost.parentNode) {
+
+            finished.ghost.parentNode.removeChild(finished.ghost);
+
+        }
+
+        if (finished.over) {
+
+            finished.over.classList.remove("gensi-box-over");
+
+        }
+
+        try {
+
+            node.releasePointerCapture(finished.pointerId);
+
+        } catch (ignore) {}
+
+        drag = null;
+
+        return finished;
+
+    }
+
+    function drop(x, y) {
+
+        var finished = stop();
+
+        if (!finished.ghost) {
 
             return;
 
         }
 
-        var moved = Math.abs(event.clientX - start.x) + Math.abs(event.clientY - start.y);
-
-        if (!ghost && moved < 6) {
-
-            return;
-
-        }
-
-        if (!ghost) {
-
-            ghost = node.cloneNode(true);
-            ghost.classList.add("gensi-ghost");
-            root.appendChild(ghost);
-
-        }
-
-        ghost.style.left = event.clientX + "px";
-        ghost.style.top = event.clientY + "px";
-
-    });
-
-    node.addEventListener("pointerup", function (event) {
-
-        start = null;
-
-        if (!ghost) {
-
-            return;
-
-        }
-
-        clearGhost();
         justDragged = true;
 
-        var target = document.elementFromPoint(event.clientX, event.clientY);
-        var box = target && target.closest("[data-box]");
+        var box = boxAt(x, y);
 
         if (box) {
 
@@ -142,12 +170,121 @@ function bindDrag(root, node, slot, onDrop) {
 
         }
 
+    }
+
+    function onMove(event) {
+
+        if (!drag || (event.pointerId !== undefined && event.pointerId !== drag.pointerId)) {
+
+            return;
+
+        }
+
+        // A mouse with no button down means the release was missed: drop where it is.
+        if (event.pointerType === "mouse" && event.buttons === 0) {
+
+            drop(event.clientX, event.clientY);
+
+            return;
+
+        }
+
+        var moved = Math.abs(event.clientX - drag.x) + Math.abs(event.clientY - drag.y);
+
+        if (!drag.ghost && moved < 6) {
+
+            return;
+
+        }
+
+        if (!drag.ghost) {
+
+            drag.ghost = node.cloneNode(true);
+            drag.ghost.classList.add("gensi-ghost");
+            drag.ghost.removeAttribute("id");
+            root.appendChild(drag.ghost);
+
+        }
+
+        event.preventDefault();
+        drag.ghost.style.left = event.clientX + "px";
+        drag.ghost.style.top = event.clientY + "px";
+        highlight(boxAt(event.clientX, event.clientY));
+
+    }
+
+    function onUp(event) {
+
+        if (drag) {
+
+            drop(event.clientX, event.clientY);
+
+        }
+
+    }
+
+    function onCancel() {
+
+        if (drag) {
+
+            stop();
+
+        }
+
+    }
+
+    node.draggable = false;
+
+    node.addEventListener("dragstart", function (event) {
+
+        event.preventDefault();
+
     });
 
-    node.addEventListener("pointercancel", function () {
+    node.addEventListener("pointerdown", function (event) {
 
-        start = null;
-        clearGhost();
+        if (event.button !== 0) {
+
+            return;
+
+        }
+
+        if (drag) {
+
+            stop();
+
+        }
+
+        // Stops the browser starting a text selection or native drag from the mouse.
+        if (event.pointerType === "mouse") {
+
+            event.preventDefault();
+
+        }
+
+        drag = {
+
+            x: event.clientX,
+            y: event.clientY,
+            pointerId: event.pointerId,
+            ghost: null,
+            over: null
+
+        };
+
+        justDragged = false;
+
+        try {
+
+            node.setPointerCapture(event.pointerId);
+
+        } catch (ignore) {}
+
+        window.addEventListener("pointermove", onMove, true);
+        window.addEventListener("pointerup", onUp, true);
+        window.addEventListener("pointercancel", onCancel, true);
+        window.addEventListener("mouseup", onUp, true);
+        window.addEventListener("blur", onCancel);
 
     });
 
@@ -628,6 +765,104 @@ var QUESTION_TYPES = {
 
     },
 
+    grid: {
+
+        steps: function (question, peers) {
+
+            return peers.map(function (peer) {
+
+                return {
+
+                    question: question,
+                    focus: peer
+
+                };
+
+            });
+
+        },
+
+        isComplete: function (app, step) {
+
+            var answer = app.answersFor(step.question)[step.focus.slot];
+
+            return Boolean(answer) && step.question.rows.every(function (row) {
+
+                return answer[row.value] !== undefined;
+
+            });
+
+        },
+
+        render: function (app, step, body) {
+
+            var answers = app.answersFor(step.question);
+            var options = step.question.options;
+            var table = el("div", "gensi-grid");
+
+            table.style.setProperty("--gensi-grid-columns", String(options.length));
+            table.setAttribute("role", "group");
+
+            body.appendChild(el("div", "gensi-node gensi-node-focus", step.focus.name));
+
+            step.question.rows.forEach(function (row) {
+
+                var line = el("div", "gensi-grid-row");
+                var cells = el("div", "gensi-grid-cells");
+                var buttons = [];
+
+                cells.setAttribute("role", "radiogroup");
+                cells.setAttribute("aria-label", row.label);
+
+                function showState() {
+
+                    var answer = answers[step.focus.slot] || {};
+
+                    buttons.forEach(function (button, index) {
+
+                        var checked = answer[row.value] === options[index].value;
+
+                        button.classList.toggle("gensi-choice-active", checked);
+                        button.setAttribute("aria-checked", String(checked));
+
+                    });
+
+                }
+
+                options.forEach(function (option) {
+
+                    var button = makeButton("gensi-choice gensi-grid-cell", option.label, function () {
+
+                        if (!answers[step.focus.slot]) {
+
+                            answers[step.focus.slot] = {};
+
+                        }
+
+                        answers[step.focus.slot][row.value] = option.value;
+                        showState();
+
+                    });
+
+                    button.setAttribute("role", "radio");
+                    buttons.push(button);
+                    cells.appendChild(button);
+
+                });
+
+                line.appendChild(el("span", "gensi-grid-label", row.label));
+                line.appendChild(cells);
+                table.appendChild(line);
+                showState();
+
+            });
+
+            body.appendChild(table);
+
+        }
+
+    },
+
     text: {
 
         steps: function (question, peers) {
@@ -656,7 +891,7 @@ var QUESTION_TYPES = {
             var answers = app.answersFor(step.question);
             var input = makeTextInput(answers[step.focus.slot] || "", step.question.maxLength || 100);
 
-            input.setAttribute("aria-label", step.question.prompt.replace("{name}", step.focus.name));
+            input.setAttribute("aria-label", plainText(step.question.prompt).replace("{name}", step.focus.name));
 
             input.addEventListener("input", function () {
 
@@ -781,7 +1016,7 @@ var QUESTION_TYPES = {
             var answers = app.answersFor(step.question);
             var input = makeTextInput(answers.value || "", step.question.maxLength || 2000, true);
 
-            input.setAttribute("aria-label", step.question.prompt);
+            input.setAttribute("aria-label", plainText(step.question.prompt));
             input.addEventListener("input", function () {
 
                 answers.value = input.value.trim();
@@ -826,7 +1061,7 @@ var QUESTION_TYPES = {
 
             (step.question.bullets || []).forEach(function (line) {
 
-                list.appendChild(el("li", "", line));
+                list.appendChild(appendRich(el("li"), line));
 
             });
 
@@ -1385,7 +1620,7 @@ function createApp(root, config, onFinish, external) {
 
         text.namesNotes.forEach(function (line) {
 
-            notes.appendChild(el("li", "", line));
+            notes.appendChild(appendRich(el("li"), line));
 
         });
 

@@ -80,7 +80,7 @@ function stateWithPeers() {
 
             },
 
-            platforms: {
+            post_platforms: {
 
                 0: {
 
@@ -124,6 +124,38 @@ function stateWithPeers() {
             post_general: {
 
                 0: 0
+
+            },
+
+            // Peer 1 (connected) and peer 2 (not connected) were both seen posting.
+            post_videos: {
+
+                0: 2,
+                3: 5
+
+            },
+
+            post_portrayal: {
+
+                0: 4,
+                3: 1
+
+            },
+
+            post_actions: {
+
+                0: {
+
+                    1: 3,
+                    4: 1
+
+                },
+
+                3: {
+
+                    1: 5
+
+                }
 
             },
 
@@ -242,10 +274,10 @@ test("follow-up questions are blank for peers the earlier answer did not qualify
     assert.strictEqual(record.peer1_comm_mode_2, "1");
     assert.strictEqual(record.peer2_comm_mode_3, "1");
     assert.strictEqual(record.peer3_comm_mode_1, "0");
-    assert.strictEqual(record.peer1_platforms_2, "1");
-    assert.strictEqual(record.peer1_platforms_6, "1");
-    assert.strictEqual(record.peer1_platforms_6_text, "Discord");
-    assert.strictEqual(record.peer2_platforms_2, "");
+    assert.strictEqual(record.peer1_post_platforms_2, "1");
+    assert.strictEqual(record.peer1_post_platforms_6, "1");
+    assert.strictEqual(record.peer1_post_platforms_6_text, "Discord");
+    assert.strictEqual(record.peer2_post_platforms_2, "");
     assert.strictEqual(record.peer2_relationship_other, "");
 
 });
@@ -344,6 +376,110 @@ test("Q3 asks only Fairfield students and non-Fairfield peers, and 3a only those
 
 });
 
+test("Q17, Q22a and Q22b ask only peers connected on social media and seen posting", function () {
+
+    var state = stateWithPeers();
+    var record = core.buildRecord(config, state);
+
+    function slots(id) {
+
+        var question = config.questions.filter(function (item) {
+
+            return item.id === id;
+
+        })[0];
+
+        return core.eligiblePeers(config, state, question).map(function (peer) {
+
+            return peer.slot;
+
+        });
+
+    }
+
+    // Peer 2 posted but is not connected; peer 3 is neither.
+    assert.deepStrictEqual(slots("post_platforms"), [0]);
+    assert.deepStrictEqual(slots("post_portrayal"), [0]);
+    assert.deepStrictEqual(slots("post_actions"), [0]);
+    assert.strictEqual(record.peer1_post_portrayal, "4");
+    assert.strictEqual(record.peer2_post_portrayal, "");
+    assert.strictEqual(record.peer1_post_actions_1, "3");
+    assert.strictEqual(record.peer1_post_actions_2, "");
+    assert.strictEqual(record.peer1_post_actions_4, "1");
+    assert.strictEqual(record.peer2_post_actions_1, "");
+
+    // Connected but every post item "Not in the past 30 days" does not qualify.
+    state.answers.post_videos = {
+
+        0: 0
+
+    };
+
+    assert.deepStrictEqual(slots("post_platforms"), []);
+
+    // Any one of Q18-21 above 0 is enough.
+    state.answers.post_comments = {
+
+        0: 1
+
+    };
+
+    assert.deepStrictEqual(slots("post_actions"), [0]);
+
+});
+
+test("grid declares one column per peer and row", function () {
+
+    var names = core.fieldNames(config);
+
+    assert.ok(names.indexOf("peer1_post_actions_1") !== -1);
+    assert.ok(names.indexOf("peer10_post_actions_4") !== -1);
+    assert.ok(names.indexOf("peer1_post_actions") === -1);
+    assert.ok(!names.some(function (name) {
+
+        return /_platforms_/.test(name) && !/post_platforms/.test(name);
+
+    }));
+
+});
+
+test("Dec 15 questions follow the document order and wording", function () {
+
+    var ids = config.questions.map(function (question) {
+
+        return question.id;
+
+    });
+
+    function find(id) {
+
+        return config.questions[ids.indexOf(id)];
+
+    }
+
+    assert.deepStrictEqual(ids.slice(ids.indexOf("social_connected")), ["social_connected", "post_videos", "post_photos", "post_comments", "post_general", "post_platforms", "post_portrayal", "post_feelings", "post_actions", "post_reaction_text"]);
+    assert.ok(!/on one occasion/.test(find("drink_freq").prompt));
+    assert.deepStrictEqual(find("gender").options.slice(0, 2).map(function (option) {
+
+        return option.label;
+
+    }), ["Man (cis- or trans)", "Woman (cis- or trans)"]);
+    assert.ok(["post_videos", "post_photos", "post_comments", "post_general"].every(function (id) {
+
+        return /how often did you see each person post/.test(find(id).prompt);
+
+    }));
+    assert.ok(/\*\*where the person themself was not featured\*\*/.test(find("post_general").prompt));
+    assert.ok(/\*\*Please do not include names or identifying details\.\*\*$/.test(find("post_reaction_text").prompt));
+    assert.ok(/^\*\*Your identity/.test(find("alcohol_intro").bullets[1]));
+    assert.deepStrictEqual(find("post_actions").options.map(function (option) {
+
+        return option.label;
+
+    }), ["Never", "Rarely", "Sometimes", "Often", "Very often"]);
+
+});
+
 test("Dec 14 questions keep their order, ids and options", function () {
 
     var ids = config.questions.map(function (question) {
@@ -353,7 +489,7 @@ test("Dec 14 questions keep their order, ids and options", function () {
     });
 
     assert.deepStrictEqual(ids.slice(ids.indexOf("relationship_type"), ids.indexOf("relationship_type") + 2), ["relationship_type", "relationship_type_other"]);
-    assert.deepStrictEqual(ids.slice(-4), ["post_comments", "post_general", "post_feelings", "post_reaction_text"]);
+    assert.deepStrictEqual(ids.slice(ids.indexOf("post_comments"), ids.indexOf("post_comments") + 2), ["post_comments", "post_general"]);
 
     function labels(id) {
 
@@ -440,6 +576,14 @@ test("bolded peer names render as text, never as markup", function () {
         return child.tag + ":" + child.textContent;
 
     }), ["#text:Who among these people knows ", "strong:<b>x</b>", "#text:? Select everyone."]);
+
+    var bold = context.promptWithName("See {name} and **this part**.", "**N**");
+
+    assert.deepStrictEqual(bold.children.map(function (child) {
+
+        return child.tag + ":" + (child.children && child.children.length ? child.children[0].textContent : child.textContent);
+
+    }), ["#text:See ", "strong:**N**", "#text: and ", "strong:this part", "#text:."]);
 
 });
 

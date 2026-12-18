@@ -36,6 +36,25 @@ function frequencyOptions(includeMultipleDaily) {
 
 }
 
+// Q17, Q22a and Q22b ask only about peers the participant is connected to on social media
+// and saw post about alcohol at least once in Q18-21 (any answer above "Not in the past 30 days").
+var POSTERS_SEEN = [
+
+    {
+
+        question: "social_connected"
+
+    },
+
+    {
+
+        question: ["post_videos", "post_photos", "post_comments", "post_general"],
+        values: [1, 2, 3, 4, 5, 6, 7, 8]
+
+    }
+
+];
+
 var GENSI_CONFIG = {
 
     minPeers: 5,
@@ -93,7 +112,9 @@ var GENSI_CONFIG = {
 
     },
 
-    // Ids become column names. forPeers asks only about peers an earlier answer qualifies;
+    // Ids become column names. forPeers asks only about peers an earlier answer qualifies
+    // (a list of conditions must all hold; a condition naming several questions needs any one);
+    // **text** in a prompt or bullet is shown in bold;
     // showIf hides a whole question unless an outside Embedded Data field is above a number.
     questions: [
 
@@ -402,14 +423,14 @@ var GENSI_CONFIG = {
                 {
 
                     value: 1,
-                    label: "Male (cis- or trans)"
+                    label: "Man (cis- or trans)"
 
                 },
 
                 {
 
                     value: 2,
-                    label: "Female (cis- or trans)"
+                    label: "Woman (cis- or trans)"
 
                 },
 
@@ -439,7 +460,7 @@ var GENSI_CONFIG = {
             bullets: [
 
                 "We ask these questions because we are interested in how behaviors are related in social networks.",
-                "Your identity and the identities of the people you describe will remain anonymous.",
+                "**Your identity and the identities of the people you describe will remain anonymous.**",
                 "We are not interested in the behaviors of any one individual.",
                 "In other words, your individual impressions of other people will not be analyzed.",
                 "We hope this and the many privacy and confidentiality protections we have in place make you feel comfortable to answer these questions honestly."
@@ -453,7 +474,7 @@ var GENSI_CONFIG = {
 
             id: "drink_freq",
             type: "dragBoxes",
-            prompt: "In the past 30 days, how frequently do you think each person has drunk alcohol on one occasion?",
+            prompt: "In the past 30 days, how frequently do you think each person has drunk alcohol?",
             options: frequencyOptions(false)
 
         },
@@ -555,14 +576,47 @@ var GENSI_CONFIG = {
 
         {
 
-            id: "platforms",
+            id: "post_videos",
+            type: "dragBoxes",
+            prompt: "In the past 30 days, how often did you see each person post videos where they were using alcohol on social media?",
+            options: frequencyOptions(false)
+
+        },
+
+        {
+
+            id: "post_photos",
+            type: "dragBoxes",
+            prompt: "In the past 30 days, how often did you see each person post photos where they were using alcohol on social media?",
+            options: frequencyOptions(false)
+
+        },
+
+        {
+
+            id: "post_comments",
+            type: "dragBoxes",
+            prompt: "In the past 30 days, how often did you see each person post comments where they were talking about using alcohol on social media?",
+            options: frequencyOptions(false)
+
+        },
+
+        {
+
+            id: "post_general",
+            type: "dragBoxes",
+            prompt: "In the past 30 days, how often did you see each person post or share general content about alcohol on social media, **where the person themself was not featured**. For example, memes, reposts of other user-generated content, movie clips, adverts, or music videos.",
+            options: frequencyOptions(false)
+
+        },
+
+        {
+
+            // Q17: only peers connected on social media (Q16) whose posts were seen in Q18-21.
+            id: "post_platforms",
             type: "checkboxes",
-            prompt: "What social media platforms are you connected with {name} on? Select all that apply.",
-            forPeers: {
-
-                question: "social_connected"
-
-            },
+            prompt: "On which platforms did you see {name}'s alcohol-related posts? Select all that apply.",
+            forPeers: POSTERS_SEEN,
             options: [
 
                 {
@@ -614,37 +668,49 @@ var GENSI_CONFIG = {
 
         {
 
-            id: "post_videos",
-            type: "dragBoxes",
-            prompt: "In the past 30 days, how often did each person post videos where they were using alcohol on social media?",
-            options: frequencyOptions(false)
+            // Q22a
+            id: "post_portrayal",
+            type: "choice",
+            prompt: "When {name} posts about alcohol, how do the posts usually portray drinking?",
+            forPeers: POSTERS_SEEN,
+            options: [
 
-        },
+                {
 
-        {
+                    value: 1,
+                    label: "Very negatively (for example, regret, getting sick, consequences)"
 
-            id: "post_photos",
-            type: "dragBoxes",
-            prompt: "In the past 30 days, how often did each person post photos where they were using alcohol on social media?",
-            options: frequencyOptions(false)
+                },
 
-        },
+                {
 
-        {
+                    value: 2,
+                    label: "Somewhat negatively"
 
-            id: "post_comments",
-            type: "dragBoxes",
-            prompt: "In the past 30 days, how often did each person post comments where they were talking about using alcohol on social media?",
-            options: frequencyOptions(false)
+                },
 
-        },
+                {
 
-        {
+                    value: 3,
+                    label: "Neutral (shows or mentions alcohol only)"
 
-            id: "post_general",
-            type: "dragBoxes",
-            prompt: "In the past 30 days, how often did each person post or share general content about alcohol on social media, where the person themself was not featured. For example, memes, reposts of other user-generated content, movie clips, adverts, or music videos.",
-            options: frequencyOptions(false)
+                },
+
+                {
+
+                    value: 4,
+                    label: "Somewhat positively"
+
+                },
+
+                {
+
+                    value: 5,
+                    label: "Very positively (for example, fun, glamorous)"
+
+                }
+
+            ]
 
         },
 
@@ -652,7 +718,7 @@ var GENSI_CONFIG = {
 
             id: "post_feelings",
             type: "dragBoxes",
-            prompt: "To what extent did you feel positively/negatively about the alcohol-related videos, photos, comments, or other content each person posted or shared?",
+            prompt: "To what extent did you feel positively or negatively about the alcohol-related videos, photos, comments, or other content each person posted or shared?",
             options: [
 
                 {
@@ -696,10 +762,89 @@ var GENSI_CONFIG = {
 
         {
 
+            // Q22b: one grid per peer; each row is its own column, peerN_post_actions_<row>.
+            id: "post_actions",
+            type: "grid",
+            prompt: "In the past 30 days, how often did you do each of these in response to {name}'s alcohol-related posts?",
+            forPeers: POSTERS_SEEN,
+            rows: [
+
+                {
+
+                    value: 1,
+                    label: "Like or react"
+
+                },
+
+                {
+
+                    value: 2,
+                    label: "Comment"
+
+                },
+
+                {
+
+                    value: 3,
+                    label: "Share or repost"
+
+                },
+
+                {
+
+                    value: 4,
+                    label: "Send a private message"
+
+                }
+
+            ],
+            options: [
+
+                {
+
+                    value: 1,
+                    label: "Never"
+
+                },
+
+                {
+
+                    value: 2,
+                    label: "Rarely"
+
+                },
+
+                {
+
+                    value: 3,
+                    label: "Sometimes"
+
+                },
+
+                {
+
+                    value: 4,
+                    label: "Often"
+
+                },
+
+                {
+
+                    value: 5,
+                    label: "Very often"
+
+                }
+
+            ]
+
+        },
+
+        {
+
             // One answer per participant, not per peer.
             id: "post_reaction_text",
             type: "textarea",
-            prompt: "If friends are posting about alcohol, how does that make you feel about drinking alcohol? Please provide as much detail as possible."
+            prompt: "If friends are posting about alcohol, how does that make you feel about drinking alcohol? Please provide as much detail as possible. **Please do not include names or identifying details.**"
 
         }
 
